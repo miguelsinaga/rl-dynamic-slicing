@@ -5,7 +5,8 @@ __pycache__/
 *.pcap
 *.pcapng
 results/raw/
-checkpoints/
+checkpoints/*
+!checkpoints/final/
 *.pt
 !checkpoints/final/*.pt
 .vscode/
