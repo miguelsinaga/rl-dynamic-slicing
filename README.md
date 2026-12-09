@@ -46,19 +46,47 @@ Semua perintah dari root repo. Terminal 1 (controller, tanpa sudo):
 .venv-ryu/bin/ryu-manager --wsapi-host 127.0.0.1 controller/slicing_app.py
 ```
 
-Terminal 2:
+Terminal 2, jalankan berurutan. Jalankan run yang lama di dalam `tmux` supaya tidak mati saat SSH putus.
+Hanya satu Mininet boleh jalan dalam satu waktu.
 
 ```bash
-sudo .venv-agent/bin/python -m experiments.smoke_test       # checklist 7.9 otomatis, PASS/FAIL per poin
-sudo .venv-agent/bin/python -m topology.topo                # topologi + Mininet CLI untuk eksplorasi manual
+# 1. Smoke test: semua poin harus PASS sebelum lanjut
+sudo .venv-agent/bin/python -m experiments.smoke_test
+
+# 2. Baseline (± 2,5 menit per run, 10 run)
 sudo .venv-agent/bin/python -m experiments.run_all --methods static greedy --seeds 1 2 3 4 5
-sudo .venv-agent/bin/python -m agent.train --variant asym --seed 1   # lalu --variant sym (±50 menit/varian)
-sudo bash scripts/cleanup.sh                                # bila ada run yang terhenti paksa
+
+# 3. Training (± 50 menit per varian; 80 episode x 30 langkah, lihat config/ppo.yaml)
+sudo .venv-agent/bin/python -m agent.train --variant asym --seed 1
+sudo .venv-agent/bin/python -m agent.train --variant sym  --seed 1
+
+# 4. Evaluasi actor beku hasil training (memakai checkpoints/final/ppo_<varian>_s1.pt)
+sudo .venv-agent/bin/python -m experiments.run_all --methods ppo_sym ppo_asym --seeds 1 2 3 4 5 --train-seed 1
+
+# 5. Tabel + grafik (tanpa sudo)
+sudo chown -R $USER results checkpoints
+.venv-agent/bin/python -m analysis.plots
 ```
 
-Hasil run ada di `results/raw/<metode>_s<seed>_<timestamp>/`: `steps.csv` (metrik per detik per agen),
-`urllc_<server>.csv` (delay tiap probe, untuk CDF), salinan config, log tiap proses trafik.
-File dibuat oleh root: `sudo chown -R $USER results` bila perlu.
+Lain-lain:
+
+```bash
+sudo .venv-agent/bin/python -m topology.topo     # topologi + Mininet CLI untuk eksplorasi manual
+sudo bash scripts/cleanup.sh                     # bila ada run yang terhenti paksa
+```
+
+Hasil:
+
+| Lokasi | Isi | Masuk git? |
+|---|---|---|
+| `results/raw/<metode>_s<seed>_<ts>/` | `steps.csv` (metrik per detik per agen), `urllc_<server>.csv` (delay tiap probe), salinan config, log trafik | tidak |
+| `results/train/<varian>_s<seed>.csv` | return per episode + loss PPO | ya |
+| `checkpoints/final/ppo_<varian>_s<seed>.pt` | actor final (kecil) | ya |
+| `results/tables/` | `runs.csv` per run, `summary.csv` / `summary.md` rata-rata ± std antar seed | ya |
+| `results/figures/` | `urllc_cdf.png`, `metrics.png`, `training.png` | ya |
+
+`analysis.plots` hanya memakai run **terbaru** per metode+seed, jadi run ulang otomatis menggantikan yang lama.
+Run training (`train_asym_*`, `train_sym_*`) tidak ikut tabel perbandingan.
 
 Ganti profil manual (contoh agg1, dpid 3):
 
@@ -90,5 +118,6 @@ experiments/run_all.py ── policy.act(obs, info) ──> agent/env.py ── 
 | `agent/env.py`, `baselines/`, `experiments/` | siap, belum diuji di VM |
 | `agent/ppo.py` | siap, lulus self-test env mainan (`python -m agent.ppo`) |
 | `agent/train.py` | siap, belum diuji di VM |
-| `agent/run_policy.py`, `sim_env.py` | belum (tahap 5 / opsional) |
-| `analysis/plots.py` | belum (tahap 7) |
+| `agent/run_policy.py` | siap, diuji muat checkpoint + aksi greedy (tanpa emulator) |
+| `analysis/plots.py` | siap, diuji dengan data dummy (belum dengan hasil asli) |
+| `agent/sim_env.py` | belum, hanya bila dosen memilih Opsi B (pertanyaan 5) |
