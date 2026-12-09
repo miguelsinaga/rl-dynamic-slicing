@@ -2,7 +2,17 @@
 
 Asymmetric actor-critic untuk slicing dinamis (URLLC / eMBB / BE) di Mininet + Open vSwitch + Ryu.
 
-## 1. Siapkan VM (laptop Windows)
+## 1. Siapkan mesin Linux
+
+Pilih salah satu: **1A Huawei Cloud ECS** (utama) atau **1B VM VirtualBox lokal**.
+Jangan pakai WSL2 (kernelnya tanpa modul OVS, QoS `linux-htb` tidak bekerja).
+
+### 1A. Huawei Cloud ECS
+
+Ikuti panduan langkah demi langkah di [docs/setup-ecs.md](docs/setup-ecs.md)
+(SSH key, free trial, security group, VS Code Remote-SSH, setup, smoke test, troubleshooting).
+
+### 1B. VM VirtualBox lokal
 
 Butuh VirtualBox 7. Skrip membuat VM Ubuntu 22.04 Server (4 vCPU, 6 GB RAM, disk dinamis 25 GB),
 mengunduh ISO + cek SHA256, dan meneruskan SSH ke `127.0.0.1:2222`.
@@ -21,12 +31,10 @@ Host sdn-vm
     User <user-vm>
 ```
 
-Jangan pakai WSL2 (kernelnya tanpa modul OVS, QoS `linux-htb` tidak bekerja).
-
-## 2. Setup di dalam VM
+## 2. Setup di dalam VM / ECS
 
 ```bash
-git clone <url-repo> rl-dynamic-slicing && cd rl-dynamic-slicing
+git clone https://github.com/miguelsinaga/rl-dynamic-slicing.git && cd rl-dynamic-slicing
 bash scripts/setup_vm.sh      # apt, sysctl (bbr, backlog), .venv-ryu (3.9), .venv-agent (3.10 + torch CPU)
 ```
 
@@ -44,6 +52,7 @@ Terminal 2:
 sudo .venv-agent/bin/python -m experiments.smoke_test       # checklist 7.9 otomatis, PASS/FAIL per poin
 sudo .venv-agent/bin/python -m topology.topo                # topologi + Mininet CLI untuk eksplorasi manual
 sudo .venv-agent/bin/python -m experiments.run_all --methods static greedy --seeds 1 2 3 4 5
+sudo .venv-agent/bin/python -m agent.train --variant asym --seed 1   # lalu --variant sym (±50 menit/varian)
 sudo bash scripts/cleanup.sh                                # bila ada run yang terhenti paksa
 ```
 
@@ -79,5 +88,7 @@ experiments/run_all.py ── policy.act(obs, info) ──> agent/env.py ── 
 |---|---|
 | `topology/`, `controller/`, `traffic/`, `monitor/` | siap, belum diuji di VM |
 | `agent/env.py`, `baselines/`, `experiments/` | siap, belum diuji di VM |
-| `agent/ppo.py`, `train.py`, `run_policy.py`, `sim_env.py` | belum (tahap 4–5) |
+| `agent/ppo.py` | siap, lulus self-test env mainan (`python -m agent.ppo`) |
+| `agent/train.py` | siap, belum diuji di VM |
+| `agent/run_policy.py`, `sim_env.py` | belum (tahap 5 / opsional) |
 | `analysis/plots.py` | belum (tahap 7) |
