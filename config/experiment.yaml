@@ -33,8 +33,10 @@ traffic:
   # per host; 2 host per bottleneck -> 4-16 Mbps (+lonjakan) vs jatah eMBB 6-14 Mbps, jadi profil terbaik
   # berganti mengikuti beban. Versi lama 5-25 Mbps selalu di atas jatah: antrian eMBB penuh terus.
   embb:       {min_mbps: 2,   max_mbps: 8,  period_s: 60, spike_rate: 0.05, spike_mbps: 5,  spike_s: 5, size: 1400}
-  # beban URLLC ikut di queue 1 supaya jatah URLLC benar-benar berpengaruh ke latency
-  urllc_load: {min_mbps: 0.5, max_mbps: 2,  period_s: 40, spike_rate: 0.05, spike_mbps: 5,  spike_s: 3, size: 200}
+  # beban URLLC ikut di queue 1 supaya jatah URLLC benar-benar berpengaruh ke latency.
+  # Lonjakan 10 s (dulu 3 s): dengan jeda aksi 1 s, lonjakan 3 s sudah hampir lewat saat agen bereaksi,
+  # sehingga profil tetap hampir sama baiknya dengan kebijakan reaktif (lihat analysis/sim_check.py).
+  urllc_load: {min_mbps: 0.5, max_mbps: 2,  period_s: 40, spike_rate: 0.02, spike_mbps: 5,  spike_s: 10, size: 200}
   # buffer kirim UDP: harus > isi antrian HTB penuh (1000 paket x ~2,3 KB) agar drop terjadi di switch
   sndbuf_bytes: 8388608
 
