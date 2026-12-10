@@ -2,7 +2,9 @@
 
 Prasyarat: ryu-manager sudah jalan. Butuh root (Mininet, OVSDB lokal).
 Aksi per agen: indeks profil (int) atau dict shares {urllc, embb, be} (dipakai baseline statis).
-Observasi actor  : backlog 3 kelas /1000 + throughput 3 kelas /kapasitas + one-hot aksi sebelumnya.
+Observasi actor  : backlog 3 kelas /1000 + throughput 3 kelas /kapasitas + rasio drop 3 kelas
+                   + one-hot aksi sebelumnya. Rasio drop memperlihatkan permintaan yang melebihi jatah
+                   (throughput saja mentok di jatah, jadi permintaan berlebih tak terlihat).
 Observasi critic : info['global'] = gabungan observasi semua actor + utilisasi link core1-core2.
 """
 import csv
@@ -32,7 +34,7 @@ class SlicingEnv:
         self.prof = load_profiles()
         self.agents = sorted(self.cfg['agents'])
         self.n_actions = len(self.prof['profiles'])
-        self.obs_dim = 2 * len(self.cfg['queues']) + self.n_actions
+        self.obs_dim = 3 * len(self.cfg['queues']) + self.n_actions
         self.global_dim = len(self.agents) * self.obs_dim + 1
         self.procs, self.log_file, self.readers = [], None, {}
         self.net = start_net(self.cfg)
@@ -160,9 +162,10 @@ class SlicingEnv:
         for a in self.agents:
             spec, cur, prev = self.cfg['agents'][a], tc[a], self.prev_tc[a]
             thr = [(cur[q]['bytes'] - prev[q]['bytes']) * 8 / dt for q in range(nq)]
-            sent = sum(cur[q]['pkts'] - prev[q]['pkts'] for q in range(nq))
-            drops = sum(cur[q]['drops'] - prev[q]['drops'] for q in range(nq))
-            drop_rate = drops / max(1, sent + drops)
+            sent_q = [cur[q]['pkts'] - prev[q]['pkts'] for q in range(nq)]
+            drops_q = [cur[q]['drops'] - prev[q]['drops'] for q in range(nq)]
+            drop_q = [d_ / max(1, s_ + d_) for s_, d_ in zip(sent_q, drops_q)]
+            drop_rate = sum(drops_q) / max(1, sum(sent_q) + sum(drops_q))
             backlog = [cur[q]['backlog_pkts'] for q in range(nq)]
             d = [x for h in spec['hosts'] for x in delays.get(self.ip[h], [])]
             p99 = float(np.percentile(d, 99)) if d else float('inf')  # tak ada probe tiba = delay > 1 langkah
@@ -176,7 +179,7 @@ class SlicingEnv:
             if not isinstance(last, dict) and last is not None:
                 onehot[int(last)] = 1
             obs[a] = np.concatenate([np.array(backlog) / BACKLOG_NORM,
-                                     np.array(thr) / self.cfg['capacity_bps'], onehot]).astype(np.float32)
+                                     np.array(thr) / self.cfg['capacity_bps'], drop_q, onehot]).astype(np.float32)
             info[a] = dict(backlog=backlog, thr=thr, drop_rate=drop_rate, urllc_p99_ms=p99,
                            urllc_n=len(d), embb_thr=embb, embb_demand=demand)
             self.log.writerow(['%.3f' % now, self.method, self.seed, self.n, a,
