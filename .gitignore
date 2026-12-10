@@ -5,6 +5,7 @@ __pycache__/
 *.pcap
 *.pcapng
 results/raw/
+results/sim/raw/
 checkpoints/*
 !checkpoints/final/
 *.pt
