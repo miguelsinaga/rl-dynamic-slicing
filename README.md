@@ -69,6 +69,45 @@ sudo chown -R $USER results checkpoints
 .venv-agent/bin/python -m analysis.fluid_check   # model fluida: untung ganti profil vs profil tetap
 ```
 
+### Simulator (sim-to-real)
+
+`agent/sim_env.py` adalah model fluida antrian HTB per bottleneck dengan observasi, reward, dan format log
+yang sama dengan `agent/env.py`, tanpa Mininet (± 0,3 s per episode). Actor dilatih di simulator lalu
+dievaluasi di emulator. Checkpoint menyimpan `obs_version`; checkpoint dengan versi observasi lain ditolak.
+
+```bash
+# training di simulator (4000 episode, lihat config/ppo.yaml bagian sim) -> checkpoints/final/ppo_<varian>_sim_s1.pt
+.venv-agent/bin/python -m agent.train --variant sym  --sim
+.venv-agent/bin/python -m agent.train --variant asym --sim
+
+# evaluasi actor hasil simulator di emulator asli (Ryu harus jalan)
+sudo .venv-agent/bin/python -m experiments.run_all --methods static greedy ppo_sym_sim ppo_asym_sim
+
+# evaluasi cepat di simulator saja -> results/sim/
+.venv-agent/bin/python -m experiments.run_all --sim --methods static greedy ppo_sym_sim ppo_asym_sim
+.venv-agent/bin/python -m analysis.plots --results results/sim
+.venv-agent/bin/python -m analysis.sim_check     # bandingkan simulator vs run emulator terbaru (seed sama)
+```
+
+### Dashboard demo (GUI)
+
+Dashboard membaca `steps.csv` yang sama dengan output CLI, jadi output terminal `run_all` tetap ada.
+Server hanya mendengarkan di 127.0.0.1; buka lewat SSH tunnel.
+
+```bash
+# di server: ikuti run terbaru metode itu secara live, atau putar ulang run terakhir (1 langkah/detik)
+.venv-agent/bin/python -m demo.dashboard --method ppo_sym_sim
+.venv-agent/bin/python -m demo.dashboard --method ppo_sym_sim --replay
+.venv-agent/bin/python -m demo.dashboard --method ppo_sym_sim --results results/sim   # run simulator
+
+# di laptop
+ssh -N -L 8050:127.0.0.1:8050 <host>
+# buka http://localhost:8050  (tema terang untuk proyektor: http://localhost:8050/?theme=light)
+```
+
+Demo cepat tanpa emulator: jalankan dashboard dengan `--results results/sim`, lalu di terminal lain
+`run_all --sim --realtime --methods ppo_sym_sim --seeds 1` (satu langkah per detik).
+
 Lain-lain:
 
 ```bash
@@ -122,4 +161,5 @@ experiments/run_all.py ── policy.act(obs, info) ──> agent/env.py ── 
 | `agent/run_policy.py` | siap, diuji muat checkpoint + aksi greedy (tanpa emulator) |
 | `analysis/plots.py` | siap, diuji dengan hasil asli |
 | `analysis/fluid_check.py` | siap, tanpa Mininet |
-| `agent/sim_env.py` | belum, hanya bila dosen memilih Opsi B (pertanyaan 5) |
+| `agent/sim_env.py` | siap, dikalibrasi terhadap run emulator (`analysis/sim_check.py`) |
+| `demo/dashboard.py` | siap, diuji mode live dan putar ulang |
