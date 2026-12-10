@@ -45,3 +45,15 @@ greedy:
   urllc_profile: 4           # urllc 50 / embb 30 / be 20, dipakai saat URLLC tertekan
   hold_steps: 3              # tahan urllc_profile sekian langkah (= lama lonjakan beban URLLC)
   urllc_headroom: 1.5        # di luar itu: profil eMBB terbesar dgn jatah URLLC >= 1.5x throughput URLLC
+
+# Simulator fluida (agent/sim_env.py, Opsi B), dikalibrasi ke emulator dengan analysis/sim_check.py
+sim:
+  dt_s: 0.01               # resolusi model antrian
+  step_period_s: 1.01      # 1 langkah emulator nyata sedikit > step_s (overhead pengukuran)
+  hdr_bytes: 42            # Ethernet + IP + UDP: tc menghitung byte di L2
+  base_delay_ms: 0.07      # delay probe URLLC saat antrian kosong (median emulator)
+  be_pkt_bytes: 1514       # TCP BE ukuran penuh
+  be_backlog_pkts: 2       # backlog BE di emulator selalu 1-3 paket (BBR)
+  cross_hosts: [h2, h3]    # sumber yang lewat link core1-core2 (lihat flows)
+  rate_noise: 0.05         # noise multiplikatif beban per langkah, agar actor tahan selisih sim vs emulator
+  start_jitter_s: 0.5      # sender mulai acak 0-0,5 s setelah env (startup proses)

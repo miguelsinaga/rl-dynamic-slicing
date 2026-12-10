@@ -11,3 +11,10 @@ minibatch: 32
 ent_coef: 0.01
 vf_coef: 0.5
 save_every: 10
+print_every: 1
+# Override untuk training di simulator (agent.train --sim): 1 episode < 0,1 s, jadi jauh lebih banyak episode
+sim:
+  episodes: 4000
+  episodes_per_update: 8
+  save_every: 500
+  print_every: 100

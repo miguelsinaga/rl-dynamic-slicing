@@ -2,7 +2,7 @@
 
 Prasyarat: ryu-manager sudah jalan. Butuh root (Mininet, OVSDB lokal).
 Aksi per agen: indeks profil (int) atau dict shares {urllc, embb, be} (dipakai baseline statis).
-Observasi actor  : backlog 3 kelas /1000 + throughput 3 kelas /kapasitas + rasio drop 3 kelas
+Observasi actor  : backlog 3 kelas (skala log, agent/common.py) + throughput 3 kelas /kapasitas + rasio drop 3 kelas
                    + one-hot aksi sebelumnya. Rasio drop memperlihatkan permintaan yang melebihi jatah
                    (throughput saja mentok di jatah, jadi permintaan berlebih tak terlihat).
 Observasi critic : info['global'] = gabungan observasi semua actor + utilisasi link core1-core2.
@@ -17,15 +17,11 @@ import time
 import numpy as np
 import requests
 
+from agent.common import COLUMNS, OBS_VERSION, backlog_feat
 from monitor.tc_reader import read_classes, tx_bytes
 from topology.qos_setup import ROOT, load_cfg, load_profiles
 from topology.topo import start_net
 from traffic.scheduler import RateSchedule
-
-BACKLOG_NORM = 1000.0  # = txqueuelen default, batas antrian leaf HTB
-COLUMNS = ['t', 'method', 'seed', 'step', 'agent', 'action', 'infer_ms', 'reward',
-           'embb_thr_bps', 'embb_demand_bps', 'urllc_p99_ms', 'urllc_n', 'drop_rate',
-           'backlog_q0', 'backlog_q1', 'backlog_q2', 'thr_q0_bps', 'thr_q1_bps', 'thr_q2_bps', 'core_util']
 
 
 class SlicingEnv:
@@ -34,6 +30,7 @@ class SlicingEnv:
         self.prof = load_profiles()
         self.agents = sorted(self.cfg['agents'])
         self.n_actions = len(self.prof['profiles'])
+        self.obs_version = OBS_VERSION
         self.obs_dim = 3 * len(self.cfg['queues']) + self.n_actions
         self.global_dim = len(self.agents) * self.obs_dim + 1
         self.procs, self.log_file, self.readers = [], None, {}
@@ -178,7 +175,7 @@ class SlicingEnv:
             last = self.last.get(a)
             if not isinstance(last, dict) and last is not None:
                 onehot[int(last)] = 1
-            obs[a] = np.concatenate([np.array(backlog) / BACKLOG_NORM,
+            obs[a] = np.concatenate([backlog_feat(backlog),
                                      np.array(thr) / self.cfg['capacity_bps'], drop_q, onehot]).astype(np.float32)
             info[a] = dict(backlog=backlog, thr=thr, drop_rate=drop_rate, urllc_p99_ms=p99,
                            urllc_n=len(d), embb_thr=embb, embb_demand=demand)

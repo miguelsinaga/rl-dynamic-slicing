@@ -23,6 +23,10 @@ class FrozenPolicy:
         if self.ppo.agents != list(env.agents) or self.ppo.dims != want:
             raise ValueError('%s dilatih untuk agen %s %s, env sekarang %s %s'
                              % (path, self.ppo.agents, self.ppo.dims, list(env.agents), want))
+        got = self.ppo.hp.get('obs_version', 1)
+        if got != env.obs_version:
+            raise ValueError('%s dilatih dengan observasi versi %d, env sekarang versi %d (lihat agent/common.py): latih ulang'
+                             % (path, got, env.obs_version))
         self.ppo.actors.eval()
 
     def act(self, obs, info):
