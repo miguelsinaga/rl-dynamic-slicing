@@ -15,8 +15,13 @@ from traffic.scheduler import RateSchedule
 PORT_OF = {'embb': 'embb', 'urllc_load': 'urllc'}
 
 
-def send(dst, port, rate_mbps, size, duration):
+def send(dst, port, rate_mbps, size, duration, sndbuf):
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    # Lewat veth, skb tetap dihitung milik socket ini sampai keluar dari antrian HTB di switch.
+    # Dengan buffer default (~212 KB) sendto() tertahan dulu, jadi kelebihan trafik tak pernah di-drop
+    # di bottleneck. Buffer besar membuat antrian HTB yang penuh dan membuang paket, seperti jaringan nyata.
+    # SO_SNDBUFFORCE (butuh root) melewati batas net.core.wmem_max.
+    s.setsockopt(socket.SOL_SOCKET, getattr(socket, 'SO_SNDBUFFORCE', socket.SO_SNDBUF), sndbuf)
     payload = bytes(size)
     t0 = last = time.time()
     credit = 0.0
@@ -56,7 +61,7 @@ def main():
         return sink(port)
     tc = cfg['traffic'][a.kind]
     rate = (lambda t: a.mbps) if a.mbps is not None else RateSchedule(seed=a.seed, **tc).mbps
-    send(a.dst, port, rate, tc['size'], a.duration)
+    send(a.dst, port, rate, tc['size'], a.duration, cfg['traffic']['sndbuf_bytes'])
 
 
 if __name__ == '__main__':

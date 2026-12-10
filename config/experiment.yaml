@@ -33,6 +33,8 @@ traffic:
   embb:       {min_mbps: 5,   max_mbps: 25, period_s: 60, spike_rate: 0.05, spike_mbps: 10, spike_s: 5, size: 1400}
   # beban URLLC ikut di queue 1 supaya jatah URLLC benar-benar berpengaruh ke latency
   urllc_load: {min_mbps: 0.5, max_mbps: 2,  period_s: 40, spike_rate: 0.05, spike_mbps: 5,  spike_s: 3, size: 200}
+  # buffer kirim UDP: harus > isi antrian HTB penuh (1000 paket x ~2,3 KB) agar drop terjadi di switch
+  sndbuf_bytes: 8388608
 
 reward: {w1: 1.0, w2: 2.0, w3: 1.0, urllc_p99_ms: 5.0}
 
