@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dynamic slicing - demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* ---------- token desain ---------- */
+.viz-root {
+  color-scheme: light;
+  --page: #f3f5f9; --surface-1: #ffffff; --surface-2: #f6f8fb;
+  --text-primary: #0f172a; --text-secondary: #526075;
+  --grid: #e6eaf1; --axis: #c3ccd9; --border: rgba(15,23,42,0.10);
+  --urllc: #257de0; --embb: #f47230; --be: #00b894; --ref: #8a94a6;
+  --critical: #d92d2d; --ok: #0f8a5f; --focus: #2563eb;
+  --shadow: 0 1px 2px rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.06);
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --r-card: 16px; --r-tile: 12px; --r-ctl: 10px;
+  --dur-fast: 120ms; --dur-med: 220ms; --ease-out: cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b1220; --surface-1: #121a2a; --surface-2: #182236;
+    --text-primary: #e6ecf5; --text-secondary: #9aa7bb;
+    --grid: #223049; --axis: #34435e; --border: rgba(148,163,184,0.16);
+    --urllc: #338ced; --embb: #e76624; --be: #00a888; --ref: #7d8aa0;
+    --critical: #f05252; --ok: #34d399; --focus: #7aa7ff;
+    --shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 10px 30px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b1220; --surface-1: #121a2a; --surface-2: #182236;
+  --text-primary: #e6ecf5; --text-secondary: #9aa7bb;
+  --grid: #223049; --axis: #34435e; --border: rgba(148,163,184,0.16);
+  --urllc: #338ced; --embb: #e76624; --be: #00a888; --ref: #7d8aa0;
+  --critical: #f05252; --ok: #34d399; --focus: #7aa7ff;
+  --shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 10px 30px rgba(0,0,0,.35);
+}
+
+/* ---------- dasar ---------- */
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { font-family: var(--font-ui); font-size: 14px; line-height: 1.5; background: var(--page);
+  color: var(--text-primary); min-height: 100dvh; padding: 20px 24px 32px;
+  -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1480px; margin: 0 auto; }
+.sub, .note { color: var(--text-secondary); }
+.note { font-size: 12px; }
+
+/* ---------- header ---------- */
+.top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.logo { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none;
+  background: linear-gradient(135deg, var(--urllc), var(--be)); color: #fff; }
+.logo svg { width: 22px; height: 22px; }
+h1 { font-family: var(--font-display); font-size: 22px; line-height: 1.2; margin: 0; font-weight: 600;
+  letter-spacing: -0.01em; }
+.method { font-size: 13px; color: var(--text-secondary); }
+.method b { color: var(--text-primary); font-weight: 600; }
+.actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.pill { font-size: 12px; font-weight: 600; letter-spacing: .02em; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface-1); display: inline-flex; align-items: center;
+  gap: 8px; font-variant-numeric: tabular-nums; }
+.pill .dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--urllc); }
+.pill.live .dot { background: var(--critical); }
+.pill.live .dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--critical);
+  animation: ping 1.4s var(--ease-out) infinite; }
+.pill.idle .dot { background: var(--text-secondary); }
+@keyframes ping { from { transform: scale(1); opacity: .6; } to { transform: scale(2.6); opacity: 0; } }
+
+button { font: inherit; font-size: 13px; font-weight: 500; min-height: 36px; padding: 0 14px;
+  border-radius: var(--r-ctl); cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+  transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+  touch-action: manipulation; }
+button:hover { background: var(--surface-2); }
+button:active { transform: scale(.98); }
+button:focus-visible, summary:focus-visible, svg:focus-visible, .link canvas:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px; }
+button svg { width: 16px; height: 16px; flex: none; }
+#pause .i-play { display: none; }
+#pause[aria-pressed="true"] .i-play { display: block; }
+#pause[aria-pressed="true"] .i-pause { display: none; }
+
+/* ---------- legenda ---------- */
+.legend { display: flex; gap: 8px; font-size: 12px; color: var(--text-secondary); margin: 0 0 16px; flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 999px;
+  background: var(--surface-1); border: 1px solid var(--border); }
+.key-rect { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.key-line { width: 16px; height: 2px; display: inline-block; border-radius: 1px; }
+.key-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+
+/* ---------- kartu agen ---------- */
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr)); gap: 16px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-card);
+  padding: 18px 20px 16px; box-shadow: var(--shadow); min-width: 0; }
+.card-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.card h2 { font-family: var(--font-display); font-size: 20px; line-height: 1.2; font-weight: 600; margin: 0; }
+.card h3 { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin: 20px 0 6px; }
+.prof { font-family: var(--font-display); font-weight: 600; font-size: 14px; padding: 6px 12px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--border); white-space: nowrap; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 14px; }
+.tile { background: var(--surface-2); border-radius: var(--r-tile); padding: 10px 14px; border: 1px solid var(--border); }
+.tile .l { font-size: 12px; color: var(--text-secondary); }
+.tile .v { font-family: var(--font-display); font-size: 28px; line-height: 1.15; font-weight: 600;
+  font-variant-numeric: tabular-nums; margin-top: 2px; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { font-family: var(--font-ui); }
+svg:focus { border-radius: 6px; }
+
+/* ---------- tooltip & tabel ---------- */
+.tip { position: fixed; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 10px 12px; font-size: 12px; box-shadow: var(--shadow);
+  display: none; z-index: 20; min-width: 200px; }
+.tip .row { display: flex; align-items: center; gap: 8px; line-height: 1.7; }
+.tip .row b { min-width: 68px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.tip .row span { color: var(--text-secondary); }
+.tip .hd { font-weight: 600; margin-bottom: 4px; }
+details { margin-top: 14px; font-size: 12px; }
+summary { cursor: pointer; color: var(--text-secondary); font-weight: 500; padding: 6px 0; border-radius: 6px;
+  width: fit-content; }
+summary:hover { color: var(--text-primary); }
+table { border-collapse: collapse; width: 100%; margin-top: 6px; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--grid); text-align: right; }
+th { color: var(--text-secondary); font-weight: 600; font-size: 11px; }
+.empty { padding: 80px 20px; text-align: center; color: var(--text-secondary); background: var(--surface-1);
+  border: 1px dashed var(--border); border-radius: var(--r-card); }
+
+/* ---------- animasi link bottleneck ---------- */
+.link { margin-top: 16px; padding: 12px 14px 10px; background: var(--page); border: 1px solid var(--border);
+  border-radius: var(--r-tile); }
+.linkhd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; min-height: 30px;
+  margin-bottom: 6px; }
+.linkhd .ttl { font-weight: 600; margin-right: 4px; }
+.badge { font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface-1); display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.badge svg { width: 14px; height: 14px; flex: none; color: var(--ok); }
+.badge.bad { border-color: var(--critical); color: var(--text-primary); font-weight: 600; }
+.badge.bad svg { color: var(--critical); }
+.chg { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--surface-1);
+  border: 1px solid var(--focus); opacity: 0; transform: translateY(4px);
+  transition: opacity var(--dur-med) var(--ease-out), transform var(--dur-med) var(--ease-out); }
+.chg.on { opacity: 1; transform: none; }
+.link canvas { display: block; width: 100%; height: 184px; }
+.link .note { margin-top: 4px; }
+
+@media (max-width: 640px) {
+  .viz-root { padding: 14px 12px 24px; }
+  .actions { margin-left: 0; }
+  .card { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chg, button { transition: none; }
+  .pill.live .dot::after { animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="viz-root"><div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1.5"/><rect x="2" y="16" width="6" height="6" rx="1.5"/><rect x="16" y="16" width="6" height="6" rx="1.5"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg></div>
+      <div>
+        <h1>Dynamic Slicing SDN</h1>
+        <div class="method"><b id="method">-</b> <span id="runName"></span></div>
+      </div>
+    </div>
+    <span class="pill idle" id="status"><span class="dot" aria-hidden="true"></span><span id="statusText">menghubungkan...</span></span>
+    <div class="actions">
+      <button id="restart" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Putar ulang</button>
+      <button id="pause" aria-pressed="false"><svg class="i-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><svg class="i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><span id="pauseLabel">Jeda animasi</span></button>
+    </div>
+  </header>
+  <div class="legend" aria-label="Keterangan warna">
+    <span><i class="key-rect" style="background:var(--urllc)"></i>URLLC</span>
+    <span><i class="key-rect" style="background:var(--embb)"></i>eMBB</span>
+    <span><i class="key-rect" style="background:var(--be)"></i>Best effort</span>
+    <span><i class="key-line" style="background:var(--ref)"></i>Permintaan eMBB</span>
+    <span><i class="key-dot" style="background:var(--critical)"></i>P99 URLLC lewat batas</span>
+  </div>
+  <div id="main" class="grid2"><div class="empty">Menunggu data run...</div></div>
+  <div class="tip" id="tip" role="status"></div>
+</div></div>
+<script>
+const LABEL = {static: 'Static', greedy: 'Greedy', ppo_sym: 'PPO simetris', ppo_asym: 'PPO asimetris',
+  ppo_sym_sim: 'PPO simetris (latih di simulator)', ppo_asym_sim: 'PPO asimetris (latih di simulator)'};
+const CLS = [['urllc', 'URLLC'], ['embb', 'eMBB'], ['be', 'BE']];
+const WIN = 60;                         // detik terakhir yang ditampilkan
+const THEME = new URLSearchParams(location.search).get('theme');  // ?theme=light / dark untuk proyektor
+if (THEME) document.documentElement.dataset.theme = THEME;
+const NS = 'http://www.w3.org/2000/svg';
+const hover = {};                       // agen -> langkah yang disorot
+let data = null;
+
+const $ = (id) => document.getElementById(id);
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, attrs = {}) {
+  const t = el('text', {x, y, fill: 'var(--text-secondary)', 'font-size': 11, ...attrs}, parent);
+  t.textContent = s;
+  return t;
+}
+function h(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+const fmt = (v, d = 1) => Number.isFinite(v) ? v.toFixed(d).replace('.', ',') : '-';
+function shares(row) {
+  return row.action === 'shares' || row.action === 'None' ? data.static_split : data.profiles[+row.action];
+}
+function profName(row) { return row.action === 'shares' || row.action === 'None' ? 'statis' : 'profil ' + row.action; }
+
+// ---------- grafik ----------
+const M = {l: 46, r: 64, t: 8, b: 22};
+function frame(svg, W, H, x0, x1, yTicks, yPos, yFmt) {
+  for (const v of yTicks) {
+    const y = yPos(v);
+    el('line', {x1: M.l, x2: W - M.r, y1: y, y2: y, stroke: 'var(--grid)', 'stroke-width': 1}, svg);
+    txt(svg, M.l - 6, y + 4, yFmt(v), {'text-anchor': 'end'});
+  }
+  el('line', {x1: M.l, x2: W - M.r, y1: H - M.b, y2: H - M.b, stroke: 'var(--axis)', 'stroke-width': 1}, svg);
+  const step = 10;
+  for (let s = Math.ceil(x0 / step) * step; s <= x1; s += step) {
+    const x = M.l + (s - x0) / Math.max(1, x1 - x0) * (W - M.l - M.r);
+    txt(svg, x, H - 6, s, {'text-anchor': 'middle'});
+  }
+}
+
+function chart(agent, kind, rows, x0, x1) {
+  const W = 600, H = kind === 'split' ? 150 : 140;
+  const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: 'img'});
+  const xPos = (s) => M.l + (s - x0) / Math.max(1, x1 - x0) * (W - M.l - M.r);
+  const pw = (W - M.l - M.r) / Math.max(1, x1 - x0);
+  if (kind === 'split') {
+    svg.setAttribute('aria-label', 'Pembagian slice per detik untuk ' + agent);
+    const yPos = (v) => M.t + (1 - v / 100) * (H - M.t - M.b);
+    frame(svg, W, H, x0, x1, [0, 50, 100], yPos, (v) => v + '%');
+    const bw = Math.max(2, Math.min(24, pw - 2));
+    for (const r of rows) {
+      const sh = shares(r);
+      let acc = 0;
+      CLS.forEach(([k], i) => {
+        const v = sh[k];
+        const yTop = yPos(acc + v), yBot = yPos(acc);
+        const gap = i < CLS.length - 1 ? 0 : 0;
+        el('rect', {x: xPos(r.step) - bw / 2, y: yTop + (i < CLS.length - 1 ? 1 : 0), width: bw,
+          height: Math.max(0, yBot - yTop - (i > 0 ? 1 : 0) - (i < CLS.length - 1 ? 1 : 0) + gap),
+          fill: `var(--${k})`, rx: i === CLS.length - 1 ? 2 : 0}, svg);
+        acc += v;
+      });
+    }
+  } else if (kind === 'embb') {
+    svg.setAttribute('aria-label', 'Throughput eMBB dan permintaan untuk ' + agent);
+    const ymax = Math.max(16, ...rows.map((r) => Math.max(r.embb_thr_bps, r.embb_demand_bps) / 1e6)) * 1.1;
+    const yPos = (v) => M.t + (1 - v / ymax) * (H - M.t - M.b);
+    const ticks = [0, 5, 10, 15, 20, 25, 30].filter((v) => v <= ymax);
+    frame(svg, W, H, x0, x1, ticks, yPos, (v) => v);
+    const line = (key, color, label) => {
+      if (!rows.length) return;
+      const d = rows.map((r, i) => (i ? 'L' : 'M') + xPos(r.step).toFixed(1) + ',' + yPos(r[key] / 1e6).toFixed(1)).join('');
+      el('path', {d, fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}, svg);
+      const last = rows[rows.length - 1];
+      return {x: xPos(last.step) + 6, y: yPos(last[key] / 1e6), label: fmt(last[key] / 1e6) + ' ' + label};
+    };
+    const a = line('embb_demand_bps', 'var(--ref)', 'minta');
+    const b = line('embb_thr_bps', 'var(--embb)', 'lewat');
+    if (a && b) {  // label ujung; geser bila bertabrakan
+      if (Math.abs(a.y - b.y) < 13) { if (a.y < b.y) { a.y -= 6; b.y += 6; } else { a.y += 6; b.y -= 6; } }
+      for (const p of [a, b]) txt(svg, p.x, p.y + 4, p.label, {fill: 'var(--text-primary)'});
+    }
+  } else {
+    svg.setAttribute('aria-label', 'P99 delay URLLC untuk ' + agent);
+    const lo = 0.05, hi = 1000;
+    const yPos = (v) => M.t + (1 - (Math.log10(Math.min(hi, Math.max(lo, v))) - Math.log10(lo)) /
+      (Math.log10(hi) - Math.log10(lo))) * (H - M.t - M.b);
+    frame(svg, W, H, x0, x1, [0.1, 1, 10, 100, 1000], yPos, (v) => v >= 1 ? v : String(v).replace('.', ','));
+    const yt = yPos(data.p99_ms);
+    el('line', {x1: M.l, x2: W - M.r, y1: yt, y2: yt, stroke: 'var(--critical)', 'stroke-width': 1}, svg);
+    txt(svg, W - M.r + 6, yt + 4, 'batas ' + data.p99_ms + ' ms', {fill: 'var(--text-primary)'});
+    const ok = rows.filter((r) => Number.isFinite(r.urllc_p99_ms));
+    if (ok.length) {
+      const d = ok.map((r, i) => (i ? 'L' : 'M') + xPos(r.step).toFixed(1) + ',' + yPos(r.urllc_p99_ms).toFixed(1)).join('');
+      el('path', {d, fill: 'none', stroke: 'var(--urllc)', 'stroke-width': 2, 'stroke-linejoin': 'round'}, svg);
+      for (const r of rows.filter((r) => !(r.urllc_p99_ms <= data.p99_ms)))
+        el('circle', {cx: xPos(r.step), cy: yPos(Number.isFinite(r.urllc_p99_ms) ? r.urllc_p99_ms : hi), r: 4,
+          fill: 'var(--critical)', stroke: 'var(--surface-1)', 'stroke-width': 2}, svg);
+    }
+  }
+  // crosshair + hover (satu langkah untuk ketiga grafik agen ini)
+  const hs = hover[agent];
+  if (hs !== undefined && hs >= x0 && hs <= x1)
+    el('line', {x1: xPos(hs), x2: xPos(hs), y1: M.t, y2: H - M.b, stroke: 'var(--text-secondary)', 'stroke-width': 1}, svg);
+  const hit = el('rect', {x: M.l, y: 0, width: W - M.l - M.r, height: H, fill: 'transparent'}, svg);
+  const pick = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const sx = (ev.clientX - r.left) / r.width * W;
+    hover[agent] = Math.max(x0, Math.min(x1, Math.round(x0 + (sx - M.l) / Math.max(1e-9, W - M.l - M.r) * (x1 - x0))));
+    render();
+    showTip(agent, ev.clientX, ev.clientY);
+  };
+  hit.addEventListener('pointermove', pick);
+  svg.addEventListener('pointerleave', () => { delete hover[agent]; $('tip').style.display = 'none'; render(); });
+  svg.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+    const cur = hover[agent] ?? x1;
+    hover[agent] = Math.max(x0, Math.min(x1, cur + (ev.key === 'ArrowRight' ? 1 : -1)));
+    render();
+    const r = svg.getBoundingClientRect();
+    showTip(agent, r.left + xPos(hover[agent]) / W * r.width, r.top + 20);
+    ev.preventDefault();
+  });
+  svg.addEventListener('blur', () => { $('tip').style.display = 'none'; });
+  return svg;
+}
+
+function showTip(agent, cx, cy) {
+  const r = (data.byAgent[agent] || []).find((x) => x.step === hover[agent]);
+  const tip = $('tip');
+  if (!r) { tip.style.display = 'none'; return; }
+  tip.replaceChildren();
+  tip.appendChild(h('div', 'hd', `${agent} · detik ${r.step} · ${profName(r)}`));
+  const sh = shares(r);
+  const row = (val, label, color, kind = 'line') => {
+    const d = h('div', 'row');
+    const k = h('i', kind === 'line' ? 'key-line' : 'key-dot');
+    k.style.background = color;
+    d.append(k, h('b', '', val), h('span', '', label));
+    tip.appendChild(d);
+  };
+  for (const [k, n] of CLS) row(sh[k] + '%', 'jatah ' + n, `var(--${k})`);
+  row(fmt(r.embb_thr_bps / 1e6) + ' Mbps', 'eMBB lewat', 'var(--embb)');
+  row(fmt(r.embb_demand_bps / 1e6) + ' Mbps', 'eMBB diminta', 'var(--ref)');
+  row(fmt(r.urllc_p99_ms, 2) + ' ms', 'P99 URLLC' + (r.urllc_p99_ms > data.p99_ms ? ' (lewat batas)' : ''),
+    r.urllc_p99_ms > data.p99_ms ? 'var(--critical)' : 'var(--urllc)', r.urllc_p99_ms > data.p99_ms ? 'dot' : 'line');
+  row((r.reward >= 0 ? '+' : '') + fmt(r.reward, 2), 'reward', 'var(--text-secondary)');
+  tip.style.display = 'block';
+  const w = tip.offsetWidth, hgt = tip.offsetHeight;
+  tip.style.left = Math.min(window.innerWidth - w - 8, cx + 14) + 'px';
+  tip.style.top = Math.min(window.innerHeight - hgt - 8, cy + 14) + 'px';
+}
+
+// ---------- animasi link bottleneck ----------
+// Pipa = link 20 Mbps; tebal tiap jalur = jatah slice (bergeser mulus saat agen ganti profil);
+// titik = paket lewat (kepadatan ~ throughput terukur); tumpukan kiri = antrean; titik merah jatuh = drop.
+const QIDX = {urllc: 1, embb: 2, be: 0};          // queue HTB: 0 BE, 1 URLLC, 2 eMBB
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+const DOTS_PER_MBPS = 2.2, TRAVEL_S = 1.6, QMAX = 10;
+let paused = false;
+const colors = {};
+function readColors() {
+  const cs = getComputedStyle(document.querySelector('.viz-root'));
+  for (const k of ['urllc', 'embb', 'be', 'critical', 'text-primary', 'text-secondary', 'axis', 'grid', 'page'])
+    colors[k] = cs.getPropertyValue('--' + k).trim();
+}
+function rgba(hex, a) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+const thrMbps = (r, c) => (r['thr_q' + QIDX[c] + '_bps'] || 0) / 1e6;
+const backlog = (r, c) => r['backlog_q' + QIDX[c]] || 0;
+
+const views = {};
+class LinkView {
+  constructor(agent) {
+    this.agent = agent;
+    this.root = h('div', 'link');
+    const hd = h('div', 'linkhd');
+    this.ttl = h('span', 'ttl');
+    this.badge = h('span', 'badge');
+    this.chg = h('span', 'chg');
+    this.chg.setAttribute('role', 'status');
+    hd.append(this.ttl, this.badge, this.chg);
+    this.cv = document.createElement('canvas');
+    this.cv.setAttribute('role', 'img');
+    this.root.append(hd, this.cv, h('div', 'note',
+      'Tebal jalur = jatah slice · titik = paket lewat (makin padat = throughput makin besar) · ' +
+      'tumpukan kiri = antrean · titik merah jatuh = paket dibuang · bar bawah = menuju keputusan agen berikutnya'));
+    this.ctx = this.cv.getContext('2d');
+    this.row = null; this.target = null; this.shown = null;
+    this.dots = []; this.drops = [];
+    this.acc = {urllc: 0, embb: 0, be: 0}; this.dropAcc = 0;
+    this.queue = {urllc: 0, embb: 0, be: 0};
+    this.stepAt = performance.now(); this.chgTimer = 0;
+    new ResizeObserver(() => this.resize()).observe(this.cv);
+  }
+  resize() {
+    const dpr = window.devicePixelRatio || 1, w = this.cv.clientWidth, hh = this.cv.clientHeight;
+    if (!w) return;
+    this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(hh * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.W = w; this.H = hh;
+  }
+  update(row, prev) {
+    const sh = shares(row);
+    const isNew = !this.row || row.step !== this.row.step;
+    if (!this.row || row.step < this.row.step) {     // run baru / replay diulang
+      this.shown = {...sh}; this.dots = []; this.drops = [];
+    }
+    if (isNew) this.stepAt = performance.now();
+    if (isNew && this.row && prev && profName(prev) !== profName(row)) {
+      this.chg.textContent = `Agen pindah: ${profName(prev)} → ${profName(row)}`;
+      this.chg.classList.add('on');
+      clearTimeout(this.chgTimer);
+      this.chgTimer = setTimeout(() => this.chg.classList.remove('on'), 3000);
+    }
+    this.row = row; this.target = sh;
+    this.ttl.textContent = `Bottleneck ${this.agent} → core · ${data.capacity_mbps} Mbps`;
+    const bad = !(row.urllc_p99_ms <= data.p99_ms);
+    this.badge.className = 'badge' + (bad ? ' bad' : '');
+    const ic = el('svg', {viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2,
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true'});
+    for (const d of bad ? ['M12 3 2 20h20L12 3z', 'M12 10v4', 'M12 17h.01'] : ['M20 6 9 17l-5-5'])
+      el('path', {d}, ic);
+    this.badge.replaceChildren(ic, document.createTextNode(
+      `P99 URLLC ${fmt(row.urllc_p99_ms, 2)} ms · ` + (bad ? 'lewat batas' : 'aman')));
+    this.cv.setAttribute('aria-label', `Link ${this.agent}: ` + CLS.map(([c, n]) =>
+      `${n} jatah ${sh[c]}%, lewat ${fmt(thrMbps(row, c))} Mbps, antre ${backlog(row, c)} paket`).join('; '));
+  }
+  frame(dt, now) {
+    if (!this.W || !this.target || !this.root.isConnected) return;
+    const ctx = this.ctx, W = this.W, H = this.H, r = this.row;
+    const still = RM.matches || paused;
+    const qz = Math.min(150, W * 0.24), ez = 88;
+    const px0 = qz + 6, px1 = W - ez, py0 = 4, py1 = H - 24, ph = py1 - py0, pw = px1 - px0;
+
+    // jatah yang tampil mengejar jatah baru (± 0,6 s); langsung bila reduced-motion / jeda
+    const k = still ? 1 : 1 - Math.exp(-dt / 0.2);
+    for (const [c] of CLS) {
+      this.shown[c] += (this.target[c] - this.shown[c]) * k;
+      const qt = QMAX * Math.log1p(backlog(r, c)) / Math.log1p(1000);
+      this.queue[c] += (qt - this.queue[c]) * k;
+    }
+    const tot = CLS.reduce((s, [c]) => s + this.shown[c], 0) || 1;
+    const lane = {};
+    let y = py0;
+    CLS.forEach(([c], i) => {
+      const hh = this.shown[c] / tot * ph;
+      lane[c] = {y0: y + (i ? 1 : 0), y1: y + hh - (i < CLS.length - 1 ? 1 : 0)};  // celah 2 px antar jalur
+      y += hh;
+    });
+    const qx = (c, i) => px0 - 9 - i * 8;
+    const mid = (c) => (lane[c].y0 + lane[c].y1) / 2;
+
+    if (!still) {
+      for (const [c] of CLS) {
+        this.acc[c] += thrMbps(r, c) * DOTS_PER_MBPS * dt;
+        while (this.acc[c] >= 1) {
+          this.acc[c] -= 1;
+          this.dots.push({c, p: -Math.random() * 0.03, f: 0.12 + Math.random() * 0.76});
+        }
+      }
+      for (const d of this.dots) d.p += dt / TRAVEL_S;
+      this.dots = this.dots.filter((d) => d.p <= 1);
+      if (r.drop_rate > 0.001) {                 // drop dari antrean terpanjang
+        const c = CLS.map(([c]) => c).reduce((a, b) => backlog(r, b) > backlog(r, a) ? b : a);
+        this.dropAcc += Math.min(25, r.drop_rate * 80) * dt;
+        while (this.dropAcc >= 1) {
+          this.dropAcc -= 1;
+          const n = Math.max(1, Math.round(this.queue[c]));
+          this.drops.push({x: qx(c, n - 1) + (Math.random() - 0.5) * 6, y: mid(c), vy: -20 - Math.random() * 30, life: 0.9});
+        }
+      }
+      for (const d of this.drops) { d.vy += 420 * dt; d.y += d.vy * dt; d.life -= dt; }
+      this.drops = this.drops.filter((d) => d.life > 0 && d.y < H);
+    }
+    // reduced-motion: titik diam, berjarak rata, jumlah tetap sebanding throughput
+    const dots = RM.matches ? CLS.flatMap(([c]) => {
+      const n = Math.round(thrMbps(r, c) * DOTS_PER_MBPS * TRAVEL_S);
+      return Array.from({length: n}, (_, i) => ({c, p: (i + 0.5) / n, f: 0.12 + ((i * 0.618) % 1) * 0.76}));
+    }) : this.dots;
+
+    ctx.clearRect(0, 0, W, H);
+    const pipe = () => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px0, py0, pw, ph, 8) : ctx.rect(px0, py0, pw, ph); };
+    pipe(); ctx.fillStyle = colors.page; ctx.fill();
+    ctx.save(); pipe(); ctx.clip();
+    for (const [c] of CLS) {
+      ctx.fillStyle = rgba(colors[c], 0.16);
+      ctx.fillRect(px0, lane[c].y0, pw, Math.max(0, lane[c].y1 - lane[c].y0));
+    }
+    for (const d of dots) {
+      const L = lane[d.c], hh = L.y1 - L.y0;
+      if (hh < 4) continue;
+      ctx.fillStyle = colors[d.c];
+      ctx.beginPath();
+      ctx.arc(px0 + Math.max(0, d.p) * pw, L.y0 + 3 + d.f * Math.max(0, hh - 6), 3, 0, 7);
+      ctx.fill();
+    }
+    ctx.restore();
+    pipe(); ctx.strokeStyle = colors.axis; ctx.lineWidth = 1; ctx.stroke();
+
+    ctx.font = '600 12px Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.textBaseline = 'middle';
+    const label = (s, x, yy, align) => {        // teks dengan halo supaya terbaca di atas titik
+      ctx.textAlign = align;
+      ctx.lineWidth = 3; ctx.strokeStyle = colors.page; ctx.strokeText(s, x, yy);
+      ctx.fillStyle = colors['text-primary']; ctx.fillText(s, x, yy);
+    };
+    for (const [c, name] of CLS) {
+      const hh = lane[c].y1 - lane[c].y0, yy = mid(c);
+      // antrean di pintu masuk
+      const n = Math.round(this.queue[c]);
+      ctx.fillStyle = colors[c];
+      for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.arc(qx(c, i), yy, 3, 0, 7); ctx.fill(); }
+      if (hh < 11) continue;
+      const b = backlog(r, c);
+      if (b > 0) label(String(b), qx(c, Math.max(0, n - 1)) - 8, yy, 'right');
+      const s = `${name} ${this.target[c]}% · ${fmt(this.target[c] / 100 * data.capacity_mbps, 0)} Mbps`;
+      label(ctx.measureText(s).width + 24 < pw ? s : `${this.target[c]}%`, px0 + 10, yy, 'left');
+      label(`${fmt(thrMbps(r, c))} Mbps`, px1 + 8, yy, 'left');
+    }
+    ctx.fillStyle = colors.critical;
+    for (const d of this.drops) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, d.life / 0.5));
+      ctx.beginPath(); ctx.arc(d.x, d.y, 3, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // keterangan bawah + bar menuju keputusan berikutnya
+    ctx.font = '500 11px Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.fillStyle = colors['text-secondary'];
+    ctx.textAlign = 'right'; ctx.fillText('antrean (paket)', px0 - 8, H - 9);
+    ctx.textAlign = 'left'; ctx.fillText('terukur', px1 + 8, H - 9);
+    // timestamp rAF bisa sedikit lebih awal dari stepAt -> jepit ke [0, 1]
+    const t = Math.max(0, Math.min(1, (now - this.stepAt) / 1000));
+    ctx.fillStyle = colors.grid; ctx.fillRect(px0, H - 11, pw, 3);
+    ctx.fillStyle = colors['text-secondary']; ctx.fillRect(px0, H - 11, pw * t, 3);
+  }
+}
+let lastT = performance.now();
+function loop(t) {
+  const dt = Math.min(0.1, (t - lastT) / 1000);
+  lastT = t;
+  for (const v of Object.values(views)) v.frame(paused ? 0 : dt, t);
+  requestAnimationFrame(loop);
+}
+
+function tile(v, l) { const d = h('div', 'tile'); d.append(h('div', 'l', l), h('div', 'v', v)); return d; }
+
+function table(rows) {
+  const det = h('details');
+  det.appendChild(h('summary', '', 'Lihat tabel 15 detik terakhir'));
+  const t = h('table'), tr = h('tr');
+  for (const c of ['detik', 'profil', 'URLLC/eMBB/BE %', 'eMBB lewat/minta (Mbps)', 'P99 URLLC (ms)', 'reward']) tr.appendChild(h('th', '', c));
+  t.appendChild(tr);
+  for (const r of rows.slice(-15).reverse()) {
+    const sh = shares(r), row = h('tr');
+    for (const v of [r.step, profName(r), `${sh.urllc}/${sh.embb}/${sh.be}`,
+      `${fmt(r.embb_thr_bps / 1e6)} / ${fmt(r.embb_demand_bps / 1e6)}`, fmt(r.urllc_p99_ms, 2), fmt(r.reward, 2)])
+      row.appendChild(h('td', '', String(v)));
+    t.appendChild(row);
+  }
+  det.appendChild(t);
+  return det;
+}
+
+const openTables = new Set();
+function render() {
+  if (!data) return;
+  const main = $('main');
+  main.querySelectorAll('details').forEach((d, i) => { if (d.open) openTables.add(i); else openTables.delete(i); });
+  if (!data.rows.length) {
+    main.replaceChildren(h('div', 'empty', data.mode === 'live'
+      ? 'Menunggu run ' + (LABEL[data.method] || data.method) + ' dimulai... jalankan experiments.run_all di terminal.'
+      : 'Belum ada run untuk ' + data.method + '.'));
+    return;
+  }
+  const last = Math.max(...data.rows.map((r) => r.step));
+  const x0 = Math.max(0, last - WIN + 1), x1 = Math.max(x0 + WIN - 1, last);
+  const cards = data.agents.map((agent, ai) => {
+    const all = data.byAgent[agent] || [];
+    const rows = all.filter((r) => r.step >= x0);
+    const cur = all[all.length - 1];
+    const act = all.filter((r) => r.step > 0);
+    const card = h('section', 'card');
+    const hd = h('div', 'card-hd'), who = h('div');
+    const src = agent === 'agg1' ? 'sumber h1, h2 · ' : agent === 'agg2' ? 'sumber h3, h4 · ' : '';
+    who.append(h('h2', '', 'Switch ' + agent),
+      h('div', 'note', `${src}keputusan ${fmt(cur.infer_ms, 2)} ms · kapasitas ${data.capacity_mbps} Mbps`));
+    const sh = shares(cur), prof = h('span', 'prof', profName(cur));
+    prof.title = `URLLC ${sh.urllc}% · eMBB ${sh.embb}% · BE ${sh.be}%`;
+    hd.append(who, prof);
+    card.appendChild(hd);
+    const view = views[agent] ||= new LinkView(agent);
+    view.update(cur, all[all.length - 2]);
+    card.appendChild(view.root);
+    const tiles = h('div', 'tiles');
+    const mean = (f) => act.length ? act.reduce((s, r) => s + f(r), 0) / act.length : NaN;
+    tiles.append(
+      tile(act.length ? (mean((r) => r.reward) >= 0 ? '+' : '') + fmt(mean((r) => r.reward), 2) : '-', 'reward rata-rata'),
+      tile(act.length ? fmt(100 * mean((r) => r.urllc_p99_ms > data.p99_ms ? 1 : 0), 0) + '%' : '-', 'detik P99 URLLC > ' + data.p99_ms + ' ms'),
+      tile(act.length ? fmt(100 * mean((r) => Math.min(1, r.embb_thr_bps / Math.max(1, r.embb_demand_bps))), 0) + '%' : '-', 'kepuasan eMBB'));
+    card.appendChild(tiles);
+    card.appendChild(h('h3', '', 'Pembagian slice per detik'));
+    card.appendChild(chart(agent, 'split', rows, x0, x1));
+    card.appendChild(h('h3', '', 'eMBB: throughput lewat vs permintaan (Mbps)'));
+    card.appendChild(chart(agent, 'embb', rows, x0, x1));
+    card.appendChild(h('h3', '', 'P99 delay URLLC (ms, skala log)'));
+    card.appendChild(chart(agent, 'p99', rows, x0, x1));
+    const tb = table(all);
+    if (openTables.has(ai)) tb.open = true;
+    card.appendChild(tb);
+    return card;
+  });
+  main.replaceChildren(...cards);
+}
+
+async function poll() {
+  try {
+    const res = await fetch('/api/state', {cache: 'no-store'});
+    const d = await res.json();
+    d.byAgent = {};
+    for (const r of d.rows) (d.byAgent[r.agent] ||= []).push(r);
+    for (const a in d.byAgent) d.byAgent[a].sort((p, q) => p.step - q.step);
+    data = d;
+    readColors();
+    $('method').textContent = LABEL[d.method] || d.method;
+    document.title = 'Dynamic slicing · ' + (LABEL[d.method] || d.method);
+    $('runName').textContent = d.run ? '· run ' + d.run : '';
+    $('restart').hidden = d.mode !== 'replay';
+    const last = d.rows.length ? Math.max(...d.rows.map((r) => r.step)) : null;
+    const live = d.mode === 'live' && d.rows.length && !d.done;
+    $('status').className = 'pill' + (live ? ' live' : (!d.run || d.done) ? ' idle' : '');
+    $('statusText').textContent = !d.run ? 'menunggu run' :
+      (d.mode === 'live' ? (d.done ? 'selesai' : 'LIVE') : (d.done ? 'replay selesai' : 'REPLAY')) +
+      (last !== null ? ` · detik ${last} / ${d.total_steps}` : '');
+    render();
+  } catch (e) {
+    $('statusText').textContent = 'koneksi ke server dashboard terputus';
+  }
+}
+$('restart').addEventListener('click', async () => { await fetch('/api/restart', {method: 'POST'}); poll(); });
+$('pause').addEventListener('click', () => {
+  paused = !paused;
+  $('pause').setAttribute('aria-pressed', String(paused));
+  $('pauseLabel').textContent = paused ? 'Lanjutkan animasi' : 'Jeda animasi';
+});
+readColors();
+requestAnimationFrame(loop);
+poll();
+setInterval(poll, 1000);
+</script>
+</body>
+</html>
