@@ -91,22 +91,93 @@ sudo .venv-agent/bin/python -m experiments.run_all --methods static greedy ppo_s
 
 ### Dashboard demo (GUI)
 
+`demo/dashboard.py` menampilkan keputusan agen per detik di browser. Isinya:
+- **Pipa bottleneck 20 Mbps (animasi).** Tebal jalur = jatah slice, titik = paket lewat, tumpukan kiri = antrean, titik merah jatuh = drop.
+- **Tile ringkasan:** reward, % detik P99 URLLC > 5 ms, dan kepuasan eMBB.
+- **Grafik 60 detik terakhir:** pembagian slice, eMBB lewat vs permintaan, dan P99 URLLC.
+
 Dashboard membaca `steps.csv` yang sama dengan output CLI, jadi output terminal `run_all` tetap ada.
-Server hanya mendengarkan di 127.0.0.1; buka lewat SSH tunnel.
+Server dashboard hanya mendengarkan di 127.0.0.1 (tanpa login), jadi dibuka lewat SSH tunnel.
+
+| Opsi `demo.dashboard` | Arti |
+|---|---|
+| `--method <m>` | metode yang ditampilkan: `static`, `greedy`, `ppo_sym_sim`, `ppo_asym_sim`, ... (default `ppo_asym_sim`) |
+| *(tanpa `--replay`)* | live: mengikuti run terbaru metode itu, termasuk run yang baru dimulai setelah dashboard jalan |
+| `--replay` | putar ulang run terakhir metode itu, 1 langkah per detik, tanpa menjalankan apa pun |
+| `--results results/sim` | baca run simulator, bukan emulator (default `results`) |
+| `--port <n>` | port dashboard (default 8050) |
+
+#### Langkah demo
+
+**1. Pilih skenario demo.**
+
+| Skenario | Butuh Ryu/Mininet? | Kapan dipakai |
+|---|---|---|
+| A. Putar ulang run emulator | tidak | presentasi (paling aman): data asli emulator, tanpa risiko run gagal |
+| B. Live di simulator | tidak | menunjukkan agen mengambil keputusan saat itu juga, tanpa Mininet |
+| C. Live di emulator | ya | demo penuh SDN; ± 3 menit per run, hanya satu Mininet boleh jalan |
+
+**2. Terminal 1, SSH ke server, jalankan dashboard.**
 
 ```bash
-# di server: ikuti run terbaru metode itu secara live, atau putar ulang run terakhir (1 langkah/detik)
-.venv-agent/bin/python -m demo.dashboard --method ppo_sym_sim
+ssh <host>
+cd ~/rl-dynamic-slicing
+# A. putar ulang run emulator PPO simetris
 .venv-agent/bin/python -m demo.dashboard --method ppo_sym_sim --replay
-.venv-agent/bin/python -m demo.dashboard --method ppo_sym_sim --results results/sim   # run simulator
-
-# di laptop
-ssh -N -L 8050:127.0.0.1:8050 <host>
-# buka http://localhost:8050  (tema terang untuk proyektor: http://localhost:8050/?theme=light)
+# B. live di simulator
+.venv-agent/bin/python -m demo.dashboard --method ppo_sym_sim --results results/sim
+# C. live di emulator
+.venv-agent/bin/python -m demo.dashboard --method ppo_sym_sim
 ```
 
-Demo cepat tanpa emulator: jalankan dashboard dengan `--results results/sim`, lalu di terminal lain
-`run_all --sim --realtime --methods ppo_sym_sim --seeds 1` (satu langkah per detik).
+Tunggu baris `dashboard ppo_sym_sim (...) di http://127.0.0.1:8050`. Untuk skenario A, langsung ke langkah 4.
+
+**3. (B dan C saja) Terminal 2, SSH ke server, jalankan agen.** Output CLI per langkah tetap muncul di terminal ini.
+
+```bash
+ssh <host>
+cd ~/rl-dynamic-slicing
+# B. simulator, 150 langkah x 1 detik
+.venv-agent/bin/python -m experiments.run_all --sim --realtime --methods ppo_sym_sim --seeds 1
+# C. emulator; Ryu harus sudah jalan (lihat awal bagian 3) dan tidak ada run Mininet lain
+sudo .venv-agent/bin/python -m experiments.run_all --methods ppo_sym_sim --seeds 1
+```
+
+**4. Terminal laptop, buat SSH tunnel.** Biarkan jendela ini terbuka selama demo; perintahnya memang tidak mencetak apa-apa.
+
+```bash
+ssh -N -L 8050:127.0.0.1:8050 <host>
+```
+
+**5. Buka browser di laptop:** `http://localhost:8050`.
+Untuk proyektor pakai tema terang, `http://localhost:8050/?theme=light`, atau tema gelap, `?theme=dark`.
+Tekan F11 untuk layar penuh.
+
+**6. Saat demo:**
+- Status di header: `LIVE` (titik merah berdenyut), `REPLAY`, atau `selesai`, beserta detik ke berapa.
+- Tunjukkan agg2 saat lonjakan URLLC: titik merah di grafik P99 muncul → satu detik kemudian chip profil berubah
+  ke `profil 4` dan jalur URLLC di pipa melebar (muncul label "Agen pindah: ..."). Saat URLLC sepi, agen kembali
+  ke `profil 1`.
+- Arahkan mouse ke grafik (atau fokus grafik lalu tekan panah kiri/kanan) untuk melihat angka per detik.
+- `Jeda animasi` membekukan pipa; `Putar ulang` (mode replay) mengulang dari detik 0.
+- `Lihat tabel 15 detik terakhir` menampilkan angka yang sama dalam bentuk tabel.
+- Untuk membandingkan dengan baseline, hentikan dashboard (Ctrl+C) lalu jalankan lagi dengan `--method greedy`
+  atau `--method static`.
+
+**7. Selesai:** Ctrl+C di terminal dashboard dan di terminal tunnel. Kalau run emulator dihentikan paksa,
+jalankan `sudo bash scripts/cleanup.sh`.
+
+#### Masalah umum
+
+| Gejala | Penyebab / solusi |
+|---|---|
+| `Address already in use` | dashboard lain masih jalan; pakai `--port 8051` dan tunnel `-L 8051:127.0.0.1:8051` |
+| Browser: "tidak dapat terhubung" | tunnel belum jalan atau port tunnel beda dengan `--port` dashboard |
+| Header: "koneksi ke server dashboard terputus" | dashboard di server berhenti atau SSH tunnel putus; jalankan lagi lalu muat ulang halaman |
+| "Menunggu run ... dimulai" | mode live belum menemukan run metode itu; jalankan langkah 3, atau cek `--method` dan `--results` |
+| "Belum ada run untuk ..." | mode replay butuh run yang sudah ada; jalankan evaluasi metode itu dulu |
+| Checkpoint ditolak (`obs_version`) | checkpoint dilatih dengan versi observasi lama; latih ulang dengan `agent.train --sim` |
+| Tampilan belum berubah setelah update kode | jalankan ulang dashboard, lalu Ctrl+F5 di browser |
 
 Lain-lain:
 
