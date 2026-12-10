@@ -38,8 +38,8 @@ def main():
     steps = int((a.run_s or env.cfg['run_s']) / env.cfg['step_s'])
     try:
         for method in a.methods:
-            policy = POLICIES[method](env, a)
             for seed in a.seeds:
+                policy = POLICIES[method](env, a)  # baru per run: greedy menyimpan state antar langkah
                 obs, info = env.reset(seed, method)
                 print('== %s seed %d -> %s' % (method, seed, env.run_dir))
                 for _ in range(steps):

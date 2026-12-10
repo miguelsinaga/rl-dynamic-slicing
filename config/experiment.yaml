@@ -39,8 +39,7 @@ traffic:
 reward: {w1: 1.0, w2: 2.0, w3: 1.0, urllc_p99_ms: 5.0}
 
 greedy:
-  urllc_backlog_high: 20     # paket
-  embb_backlog_high: 100     # paket
-  urllc_profile: 4           # 50/30/20
-  embb_profile: 3            # 20/70/10
-  default_profile: 1         # 30/50/20
+  urllc_backlog_high: 20     # paket; di atas ini (atau P99 > ambang reward) URLLC dianggap tertekan
+  urllc_profile: 4           # urllc 50 / embb 30 / be 20, dipakai saat URLLC tertekan
+  hold_steps: 3              # tahan urllc_profile sekian langkah (= lama lonjakan beban URLLC)
+  urllc_headroom: 1.5        # di luar itu: profil eMBB terbesar dgn jatah URLLC >= 1.5x throughput URLLC
