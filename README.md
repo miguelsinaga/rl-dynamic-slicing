@@ -66,6 +66,7 @@ sudo .venv-agent/bin/python -m experiments.run_all --methods ppo_sym ppo_asym --
 # 5. Tabel + grafik (tanpa sudo)
 sudo chown -R $USER results checkpoints
 .venv-agent/bin/python -m analysis.plots
+.venv-agent/bin/python -m analysis.fluid_check   # model fluida: untung ganti profil vs profil tetap
 ```
 
 Lain-lain:
@@ -114,10 +115,11 @@ experiments/run_all.py ── policy.act(obs, info) ──> agent/env.py ── 
 
 | Modul | Status |
 |---|---|
-| `topology/`, `controller/`, `traffic/`, `monitor/` | siap, belum diuji di VM |
-| `agent/env.py`, `baselines/`, `experiments/` | siap, belum diuji di VM |
+| `topology/`, `controller/`, `traffic/`, `monitor/` | siap, diuji di VPS (Ubuntu 22.04) |
+| `agent/env.py`, `baselines/`, `experiments/` | siap, diuji di VPS (Ubuntu 22.04) |
 | `agent/ppo.py` | siap, lulus self-test env mainan (`python -m agent.ppo`) |
-| `agent/train.py` | siap, belum diuji di VM |
+| `agent/train.py` | siap, diuji di VPS (80 episode per varian) |
 | `agent/run_policy.py` | siap, diuji muat checkpoint + aksi greedy (tanpa emulator) |
-| `analysis/plots.py` | siap, diuji dengan data dummy (belum dengan hasil asli) |
+| `analysis/plots.py` | siap, diuji dengan hasil asli |
+| `analysis/fluid_check.py` | siap, tanpa Mininet |
 | `agent/sim_env.py` | belum, hanya bila dosen memilih Opsi B (pertanyaan 5) |
