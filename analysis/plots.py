@@ -22,10 +22,12 @@ import pandas as pd  # noqa: E402
 
 from topology.qos_setup import ROOT, load_cfg  # noqa: E402
 
-METHODS = ['static', 'greedy', 'ppo_sym', 'ppo_asym']
-# urutan warna tetap per metode (palet kategorikal tervalidasi CVD); varian training ikut warna metodenya
-COLOR = {'static': '#257de0', 'greedy': '#f47230', 'ppo_sym': '#00b894', 'ppo_asym': '#f2a600'}
-LABEL = {'static': 'Static', 'greedy': 'Greedy', 'ppo_sym': 'PPO simetris', 'ppo_asym': 'PPO asimetris'}
+METHODS = ['static', 'greedy', 'ppo_sym', 'ppo_asym', 'ppo_sym_sim', 'ppo_asym_sim']
+# urutan warna tetap per metode (palet kategorikal tervalidasi CVD, slot 1-6); varian training ikut warna metodenya
+COLOR = {'static': '#257de0', 'greedy': '#f47230', 'ppo_sym': '#00b894', 'ppo_asym': '#f2a600',
+         'ppo_sym_sim': '#ee7fac', 'ppo_asym_sim': '#008a17'}
+LABEL = {'static': 'Static', 'greedy': 'Greedy', 'ppo_sym': 'PPO simetris', 'ppo_asym': 'PPO asimetris',
+         'ppo_sym_sim': 'PPO sim. (latih di sim)', 'ppo_asym_sim': 'PPO asim. (latih di sim)'}
 RUN_RE = re.compile(r'^(?P<method>.+)_s(?P<seed>\d+)_(?P<ts>\d{8}-\d{6})$')
 # (kolom, judul, satuan, lebih besar lebih baik)
 METRICS = [('embb_sat', 'Kepuasan eMBB (thr/demand)', '', True),
@@ -127,14 +129,14 @@ def plot_metrics(summary, path):
 def plot_training(train_dir, path, window=5):
     curves = {}
     for f in sorted(glob.glob(os.path.join(train_dir, '*_s*.csv'))):
-        m = re.match(r'^(asym|sym)_s(\d+)\.csv$', os.path.basename(f))
+        m = re.match(r'^((?:asym|sym)(?:_sim)?)_s(\d+)\.csv$', os.path.basename(f))
         if m:
             r = pd.read_csv(f).set_index('episode')['return_mean']
             curves.setdefault('ppo_' + m[1], []).append(r.rolling(window, min_periods=1).mean())
     if not curves:
         return False
     fig, ax = plt.subplots(figsize=(7, 4.2))
-    for m in ('ppo_sym', 'ppo_asym'):
+    for m in ('ppo_sym', 'ppo_asym', 'ppo_sym_sim', 'ppo_asym_sim'):
         if m not in curves:
             continue
         df = pd.concat(curves[m], axis=1)
